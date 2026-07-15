@@ -366,6 +366,24 @@
 	cursor: default;
 }
 
+.ln-exercise-delete-btn {
+	min-height: 36px;
+	min-width: 36px;
+	padding: 6px;
+	border-radius: 8px;
+	border: none;
+	cursor: pointer;
+	font-size: 14px;
+	background: var(--background-modifier-hover);
+	color: var(--text-faint);
+	text-align: center;
+}
+
+.ln-exercise-delete-btn:hover,
+.ln-exercise-delete-btn:active {
+	color: var(--text-error);
+}
+
 .ln-exercise-notes {
 	font-size: 11px;
 	color: var(--text-muted);

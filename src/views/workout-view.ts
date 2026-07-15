@@ -249,6 +249,10 @@ export class WorkoutView extends ItemView {
 						const idx = this.exerciseCards.indexOf(card);
 						if (idx !== -1) this.moveExercise(idx, 1);
 					},
+					onDelete: () => {
+						const idx = this.exerciseCards.indexOf(card);
+						if (idx !== -1) void this.deleteExercise(idx);
+					},
 				}
 			);
 			this.exerciseCards.push(card);
@@ -355,6 +359,40 @@ export class WorkoutView extends ItemView {
 		if (this.activeRestExerciseIndex !== null && this.restTimerIntervalId !== null) {
 			this.mountRestTimerAt(this.activeRestExerciseIndex);
 		}
+
+		this.updateCardPositions();
+		void this.persistState();
+	}
+
+	private async deleteExercise(index: number): Promise<void> {
+		const card = this.exerciseCards[index];
+		if (!card) return;
+
+		const liveExercise = card.getExercise();
+		const hasData = liveExercise.exerciseType === "cardio"
+			? !!liveExercise.duration
+			: liveExercise.sets.some((s) => s.completed);
+
+		const message = hasData
+			? `Remove ${liveExercise.name}? This will delete its logged data.`
+			: `Remove ${liveExercise.name} from this workout?`;
+
+		const confirmed = await new ConfirmModal(this.app, message).openAndWait();
+		if (!confirmed) return;
+
+		// Re-resolve in case the list changed while the modal was open.
+		const currentIndex = this.exerciseCards.indexOf(card);
+		if (currentIndex === -1) return;
+
+		if (this.activeRestExerciseIndex === currentIndex) {
+			this.stopRestTimer();
+		} else if (this.activeRestExerciseIndex !== null && this.activeRestExerciseIndex > currentIndex) {
+			this.activeRestExerciseIndex--;
+		}
+
+		card.destroy();
+		this.exerciseCards.splice(currentIndex, 1);
+		this.workout.exercises.splice(currentIndex, 1);
 
 		this.updateCardPositions();
 		void this.persistState();

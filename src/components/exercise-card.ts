@@ -9,6 +9,7 @@ export interface ExerciseCardCallbacks {
 	onSetCompleted?: (set: WorkoutSet) => void;
 	onMoveUp?: () => void;
 	onMoveDown?: () => void;
+	onDelete?: () => void;
 }
 
 interface SetRowLike {
@@ -109,6 +110,16 @@ export class ExerciseCard {
 		this.moveDownBtn.addEventListener("click", (e) => {
 			e.stopPropagation();
 			this.callbacks.onMoveDown?.();
+		});
+
+		const deleteBtn = controls.createEl("button", {
+			cls: "ln-exercise-delete-btn",
+			text: "✕",
+			attr: { "aria-label": "Delete exercise" },
+		});
+		deleteBtn.addEventListener("click", (e) => {
+			e.stopPropagation();
+			this.callbacks.onDelete?.();
 		});
 
 		// Exercise notes

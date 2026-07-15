@@ -7,6 +7,8 @@ import { CardioBlock } from "./cardio-block";
 export interface ExerciseCardCallbacks {
 	onExerciseChanged: (exercise: Exercise) => void;
 	onSetCompleted?: (set: WorkoutSet) => void;
+	onMoveUp?: () => void;
+	onMoveDown?: () => void;
 }
 
 interface SetRowLike {
@@ -21,6 +23,10 @@ export class ExerciseCard {
 	private timerBlock: TimerBlock | null = null;
 	private cardioBlock: CardioBlock | null = null;
 	private expanded: boolean;
+	private moveUpBtn: HTMLButtonElement | null = null;
+	private moveDownBtn: HTMLButtonElement | null = null;
+	private isFirstCard = false;
+	private isLastCard = false;
 
 	constructor(
 		parentEl: HTMLElement,
@@ -81,6 +87,29 @@ export class ExerciseCard {
 				text: `${completedCount}/${this.exercise.sets.length}`,
 			});
 		}
+
+		const controls = headerRight.createDiv({ cls: "ln-exercise-controls" });
+		this.moveUpBtn = controls.createEl("button", {
+			cls: "ln-exercise-move-btn",
+			text: "▲",
+			attr: { "aria-label": "Move exercise up" },
+		});
+		this.moveUpBtn.disabled = this.isFirstCard;
+		this.moveUpBtn.addEventListener("click", (e) => {
+			e.stopPropagation();
+			this.callbacks.onMoveUp?.();
+		});
+
+		this.moveDownBtn = controls.createEl("button", {
+			cls: "ln-exercise-move-btn",
+			text: "▼",
+			attr: { "aria-label": "Move exercise down" },
+		});
+		this.moveDownBtn.disabled = this.isLastCard;
+		this.moveDownBtn.addEventListener("click", (e) => {
+			e.stopPropagation();
+			this.callbacks.onMoveDown?.();
+		});
 
 		// Exercise notes
 		const libraryEntry = this.settings.exerciseLibrary.find(
@@ -268,6 +297,13 @@ export class ExerciseCard {
 
 	getRootEl(): HTMLElement {
 		return this.containerEl;
+	}
+
+	setPosition(isFirst: boolean, isLast: boolean): void {
+		this.isFirstCard = isFirst;
+		this.isLastCard = isLast;
+		if (this.moveUpBtn) this.moveUpBtn.disabled = isFirst;
+		if (this.moveDownBtn) this.moveDownBtn.disabled = isLast;
 	}
 
 	getExercise(): Exercise {

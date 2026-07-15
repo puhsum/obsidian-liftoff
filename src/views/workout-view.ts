@@ -22,6 +22,7 @@ export class WorkoutView extends ItemView {
 	private activeRestExerciseIndex: number | null = null;
 	private recentWorkouts: Workout[] = [];
 	private initialized = false;
+	private exercisesEl: HTMLElement | null = null;
 
 	constructor(leaf: WorkspaceLeaf, plugin: LiftOffPlugin) {
 		super(leaf);
@@ -222,11 +223,11 @@ export class WorkoutView extends ItemView {
 
 		// Exercise cards
 		const exercisesEl = container.createDiv({ cls: "ln-exercises" });
+		this.exercisesEl = exercisesEl;
 		for (let i = 0; i < this.workout.exercises.length; i++) {
 			const exercise = this.workout.exercises[i]!;
 			const lastData = findLastSetsForExercise(this.recentWorkouts, exercise.name);
-			const cardIndex = i;
-			const card = new ExerciseCard(
+			const card: ExerciseCard = new ExerciseCard(
 				exercisesEl,
 				exercise,
 				lastData,
@@ -236,13 +237,23 @@ export class WorkoutView extends ItemView {
 						void this.persistState();
 					},
 					onSetCompleted: () => {
-						this.startRestTimerAt(cardIndex);
+						const idx = this.exerciseCards.indexOf(card);
+						if (idx !== -1) this.startRestTimerAt(idx);
 						void this.persistState();
+					},
+					onMoveUp: () => {
+						const idx = this.exerciseCards.indexOf(card);
+						if (idx !== -1) this.moveExercise(idx, -1);
+					},
+					onMoveDown: () => {
+						const idx = this.exerciseCards.indexOf(card);
+						if (idx !== -1) this.moveExercise(idx, 1);
 					},
 				}
 			);
 			this.exerciseCards.push(card);
 		}
+		this.updateCardPositions();
 
 		// If a rest timer was active before re-render, re-mount it under the same card
 		if (this.activeRestExerciseIndex !== null && this.restTimerIntervalId !== null) {
@@ -312,6 +323,41 @@ export class WorkoutView extends ItemView {
 			const valueEl = this.restTimerEl.querySelector(".ln-rest-timer-value") as HTMLElement;
 			if (valueEl) valueEl.textContent = `${m}:${String(s).padStart(2, "0")}`;
 		}, 1000);
+	}
+
+	private updateCardPositions(): void {
+		this.exerciseCards.forEach((card, i) => {
+			card.setPosition(i === 0, i === this.exerciseCards.length - 1);
+		});
+	}
+
+	private moveExercise(index: number, direction: -1 | 1): void {
+		const target = index + direction;
+		if (target < 0 || target >= this.workout.exercises.length) return;
+
+		const exercises = this.workout.exercises;
+		[exercises[index], exercises[target]] = [exercises[target]!, exercises[index]!];
+
+		const cards = this.exerciseCards;
+		[cards[index], cards[target]] = [cards[target]!, cards[index]!];
+
+		const lowIdx = Math.min(index, target);
+		const highIdx = Math.max(index, target);
+		const lowEl = cards[lowIdx]!.getRootEl();
+		const highEl = cards[highIdx]!.getRootEl();
+		lowEl.parentElement?.insertBefore(lowEl, highEl);
+
+		if (this.activeRestExerciseIndex === index) {
+			this.activeRestExerciseIndex = target;
+		} else if (this.activeRestExerciseIndex === target) {
+			this.activeRestExerciseIndex = index;
+		}
+		if (this.activeRestExerciseIndex !== null && this.restTimerIntervalId !== null) {
+			this.mountRestTimerAt(this.activeRestExerciseIndex);
+		}
+
+		this.updateCardPositions();
+		void this.persistState();
 	}
 
 	private mountRestTimerAt(exerciseIndex: number): void {

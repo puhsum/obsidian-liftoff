@@ -343,6 +343,29 @@
 	color: var(--text-faint);
 }
 
+.ln-exercise-controls {
+	display: flex;
+	gap: 4px;
+}
+
+.ln-exercise-move-btn {
+	min-height: 36px;
+	min-width: 36px;
+	padding: 6px;
+	border-radius: 8px;
+	border: none;
+	cursor: pointer;
+	font-size: 12px;
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+	text-align: center;
+}
+
+.ln-exercise-move-btn:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
 .ln-exercise-notes {
 	font-size: 11px;
 	color: var(--text-muted);

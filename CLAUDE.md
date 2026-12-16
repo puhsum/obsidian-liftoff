@@ -52,6 +52,7 @@ src/
     cardio-block.ts        Count-up stopwatch widget (for "cardio" exercises)
     timer-display.ts       Rest timer countdown widget
     catalog-modal.ts       Exercise catalog browser + detail (GIF, steps)
+    popover.ts             Floating popover menu anchored to a button (used instead of Obsidian Menu, which is a bottom sheet on phones)
     modals.ts              Reusable confirm/text-input modals
     template-editor.ts     Template editor modal
   storage/

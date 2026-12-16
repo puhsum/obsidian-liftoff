@@ -3,6 +3,7 @@ import type LiftOffPlugin from "../main";
 import type { ActiveWorkout, Workout, Exercise, ExerciseType } from "../types";
 import type { WorkoutTemplate } from "../types";
 import { ExerciseCard } from "../components/exercise-card";
+import { closePopover } from "../components/popover";
 import { ExercisePickerModal } from "../components/exercise-picker";
 import { ConfirmModal } from "../components/modals";
 import { TimerModal } from "./timer-view";
@@ -527,6 +528,7 @@ export class WorkoutView extends ItemView {
 	}
 
 	onClose(): Promise<void> {
+		closePopover();
 		for (const card of this.exerciseCards) card.destroy();
 		this.exerciseCards = [];
 		if (this.timerIntervalId !== null) {

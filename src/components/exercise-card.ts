@@ -1,4 +1,4 @@
-import { Menu } from "obsidian";
+import { showPopover, type PopoverItem } from "./popover";
 import type { Exercise, ExerciseType, WorkoutSet, LiftOffSettings } from "../types";
 import type { LastExerciseData } from "../utils/history";
 import { SetRow } from "./set-row";
@@ -17,11 +17,19 @@ export interface ExerciseCardCallbacks {
 
 export type ExerciseMove = "up" | "down" | "top" | "bottom";
 
-export const EXERCISE_TYPE_LABELS: Record<ExerciseType, string> = {
-	weight: "🏋 Weight",
-	timer: "⏱ Timer",
-	cardio: "🏃 Cardio",
+export const EXERCISE_TYPE_NAMES: Record<ExerciseType, string> = {
+	weight: "Weight",
+	timer: "Timer",
+	cardio: "Cardio",
 };
+
+/** Lucide icon names (Obsidian's built-in icon set). */
+export const EXERCISE_TYPE_ICONS: Record<ExerciseType, string> = {
+	weight: "dumbbell",
+	timer: "timer",
+	cardio: "footprints",
+};
+
 
 interface SetRowLike {
 	getSet(): WorkoutSet;
@@ -98,7 +106,7 @@ export class ExerciseCard {
 			typeBtn.addEventListener("click", (evt) => {
 				evt.stopPropagation();
 				const current: ExerciseType = this.exercise.exerciseType ?? "weight";
-				const menu = new Menu();
+				const items: PopoverItem[] = [];
 				const onMove = this.callbacks.onMoveRequested;
 				const can = this.callbacks.canMove ?? { up: true, down: true };
 				if (onMove && (can.up || can.down)) {
@@ -108,28 +116,26 @@ export class ExerciseCard {
 						["top", "Move to top", "chevrons-up", can.up],
 						["bottom", "Move to bottom", "chevrons-down", can.down],
 					];
-					for (const [move, title, icon, enabled] of moves) {
-						if (!enabled) continue;
-						menu.addItem((item) => item.setTitle(title).setIcon(icon).onClick(() => onMove(move)));
+					for (const [move, label, icon, enabled] of moves) {
+						if (enabled) items.push({ label, icon, onClick: () => onMove(move) });
 					}
-					menu.addSeparator();
 				}
-				if (!this.callbacks.onTypeChangeRequested) {
-					menu.showAtMouseEvent(evt);
-					return;
+				const onType = this.callbacks.onTypeChangeRequested;
+				if (onType) {
+					if (items.length) items.push("separator");
+					items.push({ heading: "Type" });
+					for (const t of ["weight", "timer", "cardio"] as ExerciseType[]) {
+						items.push({
+							label: EXERCISE_TYPE_NAMES[t],
+							icon: EXERCISE_TYPE_ICONS[t],
+							checked: t === current,
+							onClick: () => {
+								if (t !== current) onType(t);
+							},
+						});
+					}
 				}
-				menu.addItem((item) => item.setTitle("Change type to…").setDisabled(true));
-				for (const t of ["weight", "timer", "cardio"] as ExerciseType[]) {
-					menu.addItem((item) =>
-						item
-							.setTitle(EXERCISE_TYPE_LABELS[t])
-							.setChecked(t === current)
-							.onClick(() => {
-								if (t !== current) this.callbacks.onTypeChangeRequested?.(t);
-							})
-					);
-				}
-				menu.showAtMouseEvent(evt);
+				showPopover(typeBtn, items);
 			});
 		}
 		if (this.lastData) {

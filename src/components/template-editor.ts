@@ -1,6 +1,7 @@
-import { App, Menu, Modal } from "obsidian";
+import { App, Modal } from "obsidian";
 import type { WorkoutTemplate, ExerciseLibraryEntry, ExerciseType } from "../types";
-import { EXERCISE_TYPE_LABELS } from "./exercise-card";
+import { EXERCISE_TYPE_ICONS, EXERCISE_TYPE_NAMES } from "./exercise-card";
+import { closePopover, showPopover, type PopoverItem } from "./popover";
 import { moveItem, moveTarget, type Move } from "../utils/reorder";
 import { ExercisePickerModal } from "./exercise-picker";
 
@@ -100,19 +101,20 @@ export class TemplateEditorModal extends Modal {
 				attr: { "aria-label": "Change exercise type" },
 			});
 			typeBtn.addEventListener("click", (evt) => {
-				const menu = new Menu();
+				evt.stopPropagation();
+				const items: PopoverItem[] = [{ heading: "Type" }];
 				for (const t of ["weight", "timer", "cardio"] as ExerciseType[]) {
-					menu.addItem((item) =>
-						item
-							.setTitle(EXERCISE_TYPE_LABELS[t])
-							.setChecked((ex.exerciseType ?? "weight") === t)
-							.onClick(() => {
-								ex.exerciseType = t === "weight" ? undefined : t;
-								this.renderExercises();
-							})
-					);
+					items.push({
+						label: EXERCISE_TYPE_NAMES[t],
+						icon: EXERCISE_TYPE_ICONS[t],
+						checked: (ex.exerciseType ?? "weight") === t,
+						onClick: () => {
+							ex.exerciseType = t === "weight" ? undefined : t;
+							this.renderExercises();
+						},
+					});
 				}
-				menu.showAtMouseEvent(evt);
+				showPopover(typeBtn, items);
 			});
 			const nameEl = row.createSpan({ cls: "ln-te-exercise-name", text: ex.name });
 			const count = this.template.exercises.length;
@@ -120,23 +122,26 @@ export class TemplateEditorModal extends Modal {
 				nameEl.addClass("ln-te-movable");
 				nameEl.setAttr("aria-label", "Reorder");
 				nameEl.addEventListener("click", (evt) => {
-					const menu = new Menu();
+					evt.stopPropagation();
+					const items: PopoverItem[] = [];
 					const moves: [Move, string, string, boolean][] = [
 						["up", "Move up", "arrow-up", i > 0],
 						["down", "Move down", "arrow-down", i < count - 1],
 						["top", "Move to top", "chevrons-up", i > 0],
 						["bottom", "Move to bottom", "chevrons-down", i < count - 1],
 					];
-					for (const [move, title, icon, enabled] of moves) {
+					for (const [move, label, icon, enabled] of moves) {
 						if (!enabled) continue;
-						menu.addItem((item) =>
-							item.setTitle(title).setIcon(icon).onClick(() => {
+						items.push({
+							label,
+							icon,
+							onClick: () => {
 								this.template.exercises = moveItem(this.template.exercises, i, moveTarget(i, count, move));
 								this.renderExercises();
-							})
-						);
+							},
+						});
 					}
-					menu.showAtMouseEvent(evt);
+					showPopover(nameEl, items);
 				});
 			}
 
@@ -184,6 +189,7 @@ export class TemplateEditorModal extends Modal {
 	}
 
 	onClose(): void {
+		closePopover();
 		this.contentEl.empty();
 	}
 }

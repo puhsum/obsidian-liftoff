@@ -1,5 +1,6 @@
-import { App, Modal } from "obsidian";
-import type { WorkoutTemplate, ExerciseLibraryEntry } from "../types";
+import { App, Menu, Modal } from "obsidian";
+import type { WorkoutTemplate, ExerciseLibraryEntry, ExerciseType } from "../types";
+import { EXERCISE_TYPE_LABELS } from "./exercise-card";
 import { ExercisePickerModal } from "./exercise-picker";
 
 export class TemplateEditorModal extends Modal {
@@ -49,7 +50,7 @@ export class TemplateEditorModal extends Modal {
 					this.template.exercises.push({
 						name,
 						targetSets: 3,
-						exerciseType: exerciseType === "timer" ? "timer" : undefined,
+						exerciseType: exerciseType === "weight" ? undefined : exerciseType,
 					});
 					this.renderExercises();
 				}
@@ -80,38 +81,63 @@ export class TemplateEditorModal extends Modal {
 		for (let i = 0; i < this.template.exercises.length; i++) {
 			const ex = this.template.exercises[i]!;
 			const isTimer = ex.exerciseType === "timer";
+			const isCardio = ex.exerciseType === "cardio";
 			const row = this.listEl.createDiv({ cls: "ln-te-exercise-row" });
 
-			const nameText = isTimer ? `\u23F1 ${ex.name}` : ex.name;
-			row.createSpan({ cls: "ln-te-exercise-name", text: nameText });
+			// Tap the icon to change the type (weight / timer / cardio)
+			const typeBtn = row.createEl("button", {
+				cls: "ln-te-type-btn",
+				text: isTimer ? "\u23F1" : isCardio ? "\uD83C\uDFC3" : "\uD83C\uDFCB",
+				attr: { "aria-label": "Change exercise type" },
+			});
+			typeBtn.addEventListener("click", (evt) => {
+				const menu = new Menu();
+				for (const t of ["weight", "timer", "cardio"] as ExerciseType[]) {
+					menu.addItem((item) =>
+						item
+							.setTitle(EXERCISE_TYPE_LABELS[t])
+							.setChecked((ex.exerciseType ?? "weight") === t)
+							.onClick(() => {
+								ex.exerciseType = t === "weight" ? undefined : t;
+								this.renderExercises();
+							})
+					);
+				}
+				menu.showAtMouseEvent(evt);
+			});
+			row.createSpan({ cls: "ln-te-exercise-name", text: ex.name });
 
 			const controls = row.createDiv({ cls: "ln-te-exercise-controls" });
 
-			const minusBtn = controls.createEl("button", {
-				cls: "ln-te-sets-btn",
-				text: "\u2212",
-			});
-			const setsLabel = controls.createSpan({
-				cls: "ln-te-sets-label",
-				text: `${ex.targetSets} ${isTimer ? "intervals" : "sets"}`,
-			});
-			const plusBtn = controls.createEl("button", {
-				cls: "ln-te-sets-btn",
-				text: "+",
-			});
+			if (isCardio) {
+				controls.createSpan({ cls: "ln-te-sets-label", text: "stopwatch" });
+			} else {
+				const minusBtn = controls.createEl("button", {
+					cls: "ln-te-sets-btn",
+					text: "\u2212",
+				});
+				const setsLabel = controls.createSpan({
+					cls: "ln-te-sets-label",
+					text: `${ex.targetSets} ${isTimer ? "intervals" : "sets"}`,
+				});
+				const plusBtn = controls.createEl("button", {
+					cls: "ln-te-sets-btn",
+					text: "+",
+				});
 
-			minusBtn.addEventListener("click", () => {
-				if (ex.targetSets > 1) {
-					ex.targetSets--;
-					setsLabel.textContent = `${ex.targetSets} ${isTimer ? "intervals" : "sets"}`;
-				}
-			});
-			plusBtn.addEventListener("click", () => {
-				if (ex.targetSets < 20) {
-					ex.targetSets++;
-					setsLabel.textContent = `${ex.targetSets} ${isTimer ? "intervals" : "sets"}`;
-				}
-			});
+				minusBtn.addEventListener("click", () => {
+					if (ex.targetSets > 1) {
+						ex.targetSets--;
+						setsLabel.textContent = `${ex.targetSets} ${isTimer ? "intervals" : "sets"}`;
+					}
+				});
+				plusBtn.addEventListener("click", () => {
+					if (ex.targetSets < 20) {
+						ex.targetSets++;
+						setsLabel.textContent = `${ex.targetSets} ${isTimer ? "intervals" : "sets"}`;
+					}
+				});
+			}
 
 			const removeBtn = controls.createEl("button", {
 				cls: "ln-te-remove-btn",

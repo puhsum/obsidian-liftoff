@@ -2,6 +2,7 @@ import { Plugin, WorkspaceLeaf, Notice } from "obsidian";
 import {
 	DEFAULT_SETTINGS,
 	type ActiveWorkout,
+	type ExerciseType,
 	type LiftOffSettings,
 	type Workout,
 	type WorkoutTemplate,
@@ -160,6 +161,30 @@ export default class LiftOffPlugin extends Plugin {
 		const view = leaf.view;
 		if (view instanceof WorkoutView) {
 			view.resume(active);
+		}
+	}
+
+	/** Set an exercise's type in the library and in every template that uses it. */
+	async setExerciseType(name: string, type: ExerciseType): Promise<void> {
+		const lower = name.toLowerCase();
+		const stored = type === "weight" ? undefined : type;
+		const entry = this.settings.exerciseLibrary.find((e) => e.name.toLowerCase() === lower);
+		if (entry) {
+			entry.exerciseType = stored;
+		} else {
+			this.settings.exerciseLibrary.push({ name, exerciseType: stored });
+		}
+		await this.saveSettings();
+
+		for (const template of await this.templateStore.getTemplates()) {
+			let changed = false;
+			for (const ex of template.exercises) {
+				if (ex.name.toLowerCase() === lower && (ex.exerciseType ?? "weight") !== type) {
+					ex.exerciseType = stored;
+					changed = true;
+				}
+			}
+			if (changed) await this.templateStore.saveTemplate(template);
 		}
 	}
 

@@ -1,4 +1,5 @@
-import type { Exercise, WorkoutSet, LiftOffSettings } from "../types";
+import { Menu } from "obsidian";
+import type { Exercise, ExerciseType, WorkoutSet, LiftOffSettings } from "../types";
 import type { LastExerciseData } from "../utils/history";
 import { SetRow } from "./set-row";
 import { TimerBlock } from "./timer-block";
@@ -7,7 +8,14 @@ import { CardioBlock } from "./cardio-block";
 export interface ExerciseCardCallbacks {
 	onExerciseChanged: (exercise: Exercise) => void;
 	onSetCompleted?: (set: WorkoutSet) => void;
+	onTypeChangeRequested?: (newType: ExerciseType) => void;
 }
+
+export const EXERCISE_TYPE_LABELS: Record<ExerciseType, string> = {
+	weight: "🏋 Weight",
+	timer: "⏱ Timer",
+	cardio: "🏃 Cardio",
+};
 
 interface SetRowLike {
 	getSet(): WorkoutSet;
@@ -61,6 +69,30 @@ export class ExerciseCard {
 		});
 
 		const headerRight = header.createDiv({ cls: "ln-exercise-header-right" });
+		if (this.callbacks.onTypeChangeRequested) {
+			const typeBtn = headerRight.createEl("button", {
+				cls: "ln-exercise-type-btn",
+				text: "⋯",
+				attr: { "aria-label": "Change exercise type" },
+			});
+			typeBtn.addEventListener("click", (evt) => {
+				evt.stopPropagation();
+				const current: ExerciseType = this.exercise.exerciseType ?? "weight";
+				const menu = new Menu();
+				menu.addItem((item) => item.setTitle("Change type to…").setDisabled(true));
+				for (const t of ["weight", "timer", "cardio"] as ExerciseType[]) {
+					menu.addItem((item) =>
+						item
+							.setTitle(EXERCISE_TYPE_LABELS[t])
+							.setChecked(t === current)
+							.onClick(() => {
+								if (t !== current) this.callbacks.onTypeChangeRequested?.(t);
+							})
+					);
+				}
+				menu.showAtMouseEvent(evt);
+			});
+		}
 		if (this.lastData) {
 			headerRight.createSpan({
 				cls: "ln-exercise-last-date",

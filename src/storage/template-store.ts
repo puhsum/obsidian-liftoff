@@ -31,7 +31,10 @@ export class TemplateStore {
 					exercises.push({
 						name: String(ex.name),
 						targetSets: Number(ex.targetSets) || 3,
-						exerciseType: ex.exerciseType === "timer" ? "timer" : undefined,
+						exerciseType:
+							ex.exerciseType === "timer" || ex.exerciseType === "cardio"
+								? ex.exerciseType
+								: undefined,
 					});
 				}
 			}
@@ -60,8 +63,8 @@ export class TemplateStore {
 		for (const ex of template.exercises) {
 			lines.push(`  - name: ${ex.name}`);
 			lines.push(`    targetSets: ${ex.targetSets}`);
-			if (ex.exerciseType === "timer") {
-				lines.push(`    exerciseType: timer`);
+			if (ex.exerciseType === "timer" || ex.exerciseType === "cardio") {
+				lines.push(`    exerciseType: ${ex.exerciseType}`);
 			}
 		}
 		lines.push("---");

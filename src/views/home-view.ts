@@ -269,8 +269,18 @@ export class HomeView extends ItemView {
 			this.plugin.settings.exerciseLibrary,
 			(updatedLibrary) => {
 				void (async () => {
+					const before = new Map(
+						this.plugin.settings.exerciseLibrary.map((e) => [e.name.toLowerCase(), e.exerciseType ?? "weight"])
+					);
 					this.plugin.settings.exerciseLibrary = updatedLibrary;
 					await this.plugin.saveSettings();
+					// A type change in the library also applies to templates using that exercise.
+					for (const e of updatedLibrary) {
+						const prev = before.get(e.name.toLowerCase());
+						if (prev !== undefined && prev !== (e.exerciseType ?? "weight")) {
+							await this.plugin.setExerciseType(e.name, e.exerciseType ?? "weight");
+						}
+					}
 					await this.renderHome();
 				})();
 			}

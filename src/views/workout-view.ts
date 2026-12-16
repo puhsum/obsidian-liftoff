@@ -247,6 +247,9 @@ export class WorkoutView extends ItemView {
 						this.startRestTimerAt(cardIndex);
 						void this.persistState();
 					},
+					onTypeChangeRequested: (newType) => {
+						void this.changeExerciseType(cardIndex, newType);
+					},
 				}
 			);
 			this.exerciseCards.push(card);
@@ -363,16 +366,54 @@ export class WorkoutView extends ItemView {
 		).open();
 	}
 
+	/**
+	 * Switch an exercise in the current workout to another type (e.g. "Hill walk"
+	 * logged as weight → cardio). Also updates the library and any templates, so it
+	 * sticks for next time. Past workout notes are left untouched.
+	 */
+	private async changeExerciseType(index: number, newType: ExerciseType): Promise<void> {
+		const current = this.exerciseCards[index]?.getExercise();
+		if (!current) return;
+
+		const hasData =
+			current.sets.some((s) => s.completed) || !!current.duration || current.cardioStartedAt !== undefined;
+		if (hasData) {
+			const ok = await new ConfirmModal(
+				this.app,
+				`Change "${current.name}" to ${newType}? What you logged for it in this workout will be cleared.`
+			).openAndWait();
+			if (!ok) return;
+		}
+
+		this.workout.exercises = this.exerciseCards.map((c) => c.getExercise());
+		this.workout.exercises[index] = this.buildExercise(current.name, newType);
+		if (this.activeRestExerciseIndex === index) this.stopRestTimer();
+
+		await this.plugin.setExerciseType(current.name, newType);
+		this.renderWorkout();
+		void this.persistState();
+		new Notice(`"${current.name}" is now ${newType}.`);
+	}
+
 	private addExercise(name: string, exerciseType: ExerciseType): void {
 		const existing = this.plugin.settings.exerciseLibrary.find((e) => e.name === name);
 		if (!existing) {
-			this.plugin.settings.exerciseLibrary.push({ name, exerciseType });
+			this.plugin.settings.exerciseLibrary.push({
+				name,
+				exerciseType: exerciseType === "weight" ? undefined : exerciseType,
+			});
 			void this.plugin.saveSettings();
 		} else if (!existing.exerciseType && (exerciseType === "timer" || exerciseType === "cardio")) {
 			existing.exerciseType = exerciseType;
 			void this.plugin.saveSettings();
 		}
 
+		this.workout.exercises.push(this.buildExercise(name, exerciseType));
+		this.renderWorkout();
+		void this.persistState();
+	}
+
+	private buildExercise(name: string, exerciseType: ExerciseType): Exercise {
 		const lastData = findLastSetsForExercise(this.recentWorkouts, name);
 
 		let newExercise: Exercise;
@@ -411,10 +452,7 @@ export class WorkoutView extends ItemView {
 				}));
 			}
 		}
-
-		this.workout.exercises.push(newExercise);
-		this.renderWorkout();
-		void this.persistState();
+		return newExercise;
 	}
 
 	private async finishWorkout(): Promise<void> {

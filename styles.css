@@ -1172,3 +1172,33 @@
 	background: var(--interactive-accent);
 	color: var(--text-on-accent);
 }
+
+/* ===== Exercise type switch ===== */
+.ln-exercise-type-btn,
+.ln-te-type-btn {
+	min-height: 32px;
+	min-width: 32px;
+	padding: 4px 6px;
+	border-radius: 8px;
+	border: none;
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+	font-size: var(--font-ui-medium);
+}
+
+.ln-exercise-type-btn:hover,
+.ln-te-type-btn:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.ln-te-type-btn {
+	margin-right: 6px;
+	flex-shrink: 0;
+}
+
+.ln-te-exercise-name {
+	flex: 1;
+}

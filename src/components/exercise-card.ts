@@ -44,6 +44,10 @@ export class ExerciseCard {
 	}
 
 	private render(): void {
+		// Tear down live widgets first so their intervals/listeners don't leak.
+		this.syncLiveState();
+		this.timerBlock?.destroy();
+		this.cardioBlock?.destroy();
 		this.containerEl.empty();
 		this.setRows = [];
 		this.timerBlock = null;
@@ -135,6 +139,14 @@ export class ExerciseCard {
 			restSec,
 			intervals,
 			{
+				clock: this.exercise.timerClock,
+				completed: this.exercise.sets.some((s) => s.completed),
+			},
+			{
+				onRunStateChanged: (clock) => {
+					this.exercise.timerClock = clock;
+					this.callbacks.onExerciseChanged(this.exercise);
+				},
 				onCompleted: () => {
 					this.callbacks.onSetCompleted?.({
 						weight: 0, reps: 0, unit: this.settings.weightUnit, completed: true,
@@ -161,7 +173,12 @@ export class ExerciseCard {
 		this.cardioBlock = new CardioBlock(
 			this.containerEl,
 			this.exercise.duration,
+			this.exercise.cardioStartedAt,
 			{
+				onRunStateChanged: (startedAt) => {
+					this.exercise.cardioStartedAt = startedAt;
+					this.callbacks.onExerciseChanged(this.exercise);
+				},
 				onChanged: (duration) => {
 					this.exercise.duration = duration;
 					this.callbacks.onExerciseChanged(this.exercise);
@@ -270,20 +287,37 @@ export class ExerciseCard {
 		return this.containerEl;
 	}
 
-	getExercise(): Exercise {
-		if (this.isTimer && this.timerBlock) {
+	/** Copy live widget state back onto the exercise (before re-render / persist). */
+	private syncLiveState(): void {
+		if (this.timerBlock) {
 			const state = this.timerBlock.getState();
+			this.exercise.workSeconds = state.workSeconds;
+			this.exercise.restSeconds = state.restSeconds;
+			this.exercise.intervals = state.intervals;
+			this.exercise.timerClock = this.timerBlock.getClock();
+			this.exercise.sets = state.completed
+				? Array.from({ length: state.intervals }, () => ({
+					weight: 0, reps: 0, unit: this.settings.weightUnit, completed: true,
+				}))
+				: [];
+		}
+		if (this.cardioBlock) {
+			this.exercise.cardioStartedAt = this.cardioBlock.getStartedAt();
+		}
+		// Weight sets need no sync: SetRow callbacks write every change into exercise.sets.
+	}
+
+	getExercise(): Exercise {
+		this.syncLiveState();
+		if (this.isTimer) {
 			return {
 				name: this.exercise.name,
 				exerciseType: "timer",
-				workSeconds: state.workSeconds,
-				restSeconds: state.restSeconds,
-				intervals: state.intervals,
-				sets: state.completed
-					? Array.from({ length: state.intervals }, () => ({
-						weight: 0, reps: 0, unit: this.settings.weightUnit, completed: true,
-					}))
-					: [],
+				workSeconds: this.exercise.workSeconds,
+				restSeconds: this.exercise.restSeconds,
+				intervals: this.exercise.intervals,
+				sets: this.exercise.sets,
+				timerClock: this.exercise.timerClock,
 			};
 		}
 		if (this.isCardio) {
@@ -292,12 +326,13 @@ export class ExerciseCard {
 				exerciseType: "cardio",
 				sets: [],
 				duration: this.cardioBlock?.getDuration() ?? this.exercise.duration,
+				cardioStartedAt: this.exercise.cardioStartedAt,
 			};
 		}
 		return {
 			name: this.exercise.name,
 			exerciseType: this.exercise.exerciseType,
-			sets: this.setRows.map((r) => r.getSet()),
+			sets: this.exercise.sets.map((s) => ({ ...s })),
 		};
 	}
 

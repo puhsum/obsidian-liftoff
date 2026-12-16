@@ -118,6 +118,9 @@ export class WorkoutView extends ItemView {
 		this.startTime = new Date(active.startTimeMs);
 		this.loadRecentWorkouts();
 		this.renderWorkout();
+		if (active.rest && this.exerciseCards[active.rest.exerciseIndex]) {
+			this.startRestTimerAt(active.rest.exerciseIndex, active.rest.startMs);
+		}
 	}
 
 	private loadRecentWorkouts(): void {
@@ -180,7 +183,11 @@ export class WorkoutView extends ItemView {
 
 	private async persistState(): Promise<void> {
 		if (!this.initialized) return;
-		await this.plugin.persistActiveWorkout(this.collectWorkout(), this.startTime.getTime());
+		const rest =
+			this.restStartTime !== null && this.activeRestExerciseIndex !== null
+				? { startMs: this.restStartTime, exerciseIndex: this.activeRestExerciseIndex }
+				: null;
+		await this.plugin.persistActiveWorkout(this.collectWorkout(), this.startTime.getTime(), rest);
 	}
 
 	private renderWorkout(): void {
@@ -218,6 +225,7 @@ export class WorkoutView extends ItemView {
 		});
 		dismissBtn.addEventListener("click", () => {
 			this.stopRestTimer();
+			void this.persistState();
 		});
 
 		// Exercise cards
@@ -288,12 +296,12 @@ export class WorkoutView extends ItemView {
 		});
 	}
 
-	private startRestTimerAt(exerciseIndex: number): void {
+	private startRestTimerAt(exerciseIndex: number, startMs: number = Date.now()): void {
 		if (this.restTimerIntervalId !== null) {
 			window.clearInterval(this.restTimerIntervalId);
 		}
 
-		this.restStartTime = Date.now();
+		this.restStartTime = startMs;
 		this.activeRestExerciseIndex = exerciseIndex;
 
 		this.mountRestTimerAt(exerciseIndex);
@@ -301,7 +309,7 @@ export class WorkoutView extends ItemView {
 		if (this.restTimerEl) {
 			this.restTimerEl.removeClass("ln-rest-timer-hidden");
 			const valueEl = this.restTimerEl.querySelector(".ln-rest-timer-value") as HTMLElement;
-			if (valueEl) valueEl.textContent = "0:00";
+			if (valueEl) valueEl.textContent = this.formatElapsed(startMs);
 		}
 
 		this.restTimerIntervalId = window.setInterval(() => {
@@ -312,6 +320,11 @@ export class WorkoutView extends ItemView {
 			const valueEl = this.restTimerEl.querySelector(".ln-rest-timer-value") as HTMLElement;
 			if (valueEl) valueEl.textContent = `${m}:${String(s).padStart(2, "0")}`;
 		}, 1000);
+	}
+
+	private formatElapsed(sinceMs: number): string {
+		const elapsed = Math.max(0, Math.floor((Date.now() - sinceMs) / 1000));
+		return `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`;
 	}
 
 	private mountRestTimerAt(exerciseIndex: number): void {

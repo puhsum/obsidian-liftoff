@@ -1,3 +1,5 @@
+import type { RunClock } from "./utils/timer-schedule";
+
 export type ExerciseType = "weight" | "timer" | "cardio";
 
 export interface WorkoutSet {
@@ -17,6 +19,9 @@ export interface Exercise {
 	intervals?: number;
 	// Cardio-specific (only used when exerciseType === "cardio")
 	duration?: string; // "mm:ss"
+	// Live run state, only kept in the active workout (never written to workout notes).
+	cardioStartedAt?: number; // epoch ms while the cardio stopwatch is running
+	timerClock?: RunClock; // interval timer running/paused clock
 }
 
 export interface Workout {
@@ -44,6 +49,8 @@ export interface WorkoutTemplate {
 export interface ActiveWorkout {
 	workout: Workout;
 	startTimeMs: number;
+	/** Rest timer between sets, if one is running. */
+	rest?: { startMs: number; exerciseIndex: number } | null;
 }
 
 export interface ExerciseLibraryEntry {

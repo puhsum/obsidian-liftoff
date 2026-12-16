@@ -8,6 +8,7 @@ export class TimerDisplay {
 	private intervalId: number | null = null;
 	private remainingSeconds: number;
 	private running: boolean = false;
+	private endAt: number | null = null;
 
 	constructor(
 		parentEl: HTMLElement,
@@ -69,18 +70,27 @@ export class TimerDisplay {
 	private start(): void {
 		if (this.running) return;
 		this.running = true;
-		this.intervalId = window.setInterval(() => {
-			this.remainingSeconds--;
-			this.updateDisplay();
-			if (this.remainingSeconds <= 0) {
-				this.stop();
-				this.callbacks.onComplete();
-				this.render();
-			}
-		}, 1000);
+		// Count down to a fixed end time so backgrounding the app can't freeze it.
+		this.endAt = Date.now() + this.remainingSeconds * 1000;
+		this.intervalId = window.setInterval(() => this.tick(), 250);
+	}
+
+	private tick(): void {
+		if (!this.running || this.endAt === null) return;
+		this.remainingSeconds = Math.max(0, Math.ceil((this.endAt - Date.now()) / 1000));
+		this.updateDisplay();
+		if (this.remainingSeconds <= 0) {
+			this.stop();
+			this.callbacks.onComplete();
+			this.render();
+		}
 	}
 
 	private stop(): void {
+		if (this.running && this.endAt !== null) {
+			this.remainingSeconds = Math.max(0, Math.ceil((this.endAt - Date.now()) / 1000));
+		}
+		this.endAt = null;
 		this.running = false;
 		if (this.intervalId !== null) {
 			window.clearInterval(this.intervalId);

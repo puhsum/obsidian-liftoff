@@ -1,4 +1,5 @@
-import { Plugin, WorkspaceLeaf, Notice } from "obsidian";
+import { Plugin, WorkspaceLeaf, Notice, TFile, normalizePath } from "obsidian";
+import { renameExerciseInMarkdown } from "./utils/merge";
 import {
 	DEFAULT_SETTINGS,
 	type ActiveWorkout,
@@ -162,6 +163,65 @@ export default class LiftOffPlugin extends Plugin {
 		if (view instanceof WorkoutView) {
 			view.resume(active);
 		}
+	}
+
+	/** Workout and template notes that LiftOff owns (folders searched recursively). */
+	private getLiftOffFiles(): { workouts: TFile[]; templates: TFile[] } {
+		const inFolder = (file: TFile, folder: string) => {
+			const prefix = normalizePath(folder) + "/";
+			return file.path.startsWith(prefix);
+		};
+		const all = this.app.vault.getMarkdownFiles();
+		return {
+			workouts: all.filter((f) => inFolder(f, this.settings.workoutFolder)),
+			templates: all.filter((f) => inFolder(f, this.settings.templateFolder)),
+		};
+	}
+
+	/** Dry run: how many notes a merge would change. */
+	async previewMerge(fromNames: string[], to: string): Promise<{ workouts: number; templates: number }> {
+		const { workouts, templates } = this.getLiftOffFiles();
+		const count = async (files: TFile[]) => {
+			let n = 0;
+			for (const f of files) {
+				const content = await this.app.vault.cachedRead(f);
+				if (renameExerciseInMarkdown(content, fromNames, to).count > 0) n++;
+			}
+			return n;
+		};
+		return { workouts: await count(workouts), templates: await count(templates) };
+	}
+
+	/**
+	 * Merge exercises: rename every occurrence of `fromNames` to `to` in workout
+	 * notes, templates and the in-progress workout. The library entry itself is
+	 * handled by the caller.
+	 */
+	async mergeExercises(fromNames: string[], to: string): Promise<{ workouts: number; templates: number }> {
+		const { workouts, templates } = this.getLiftOffFiles();
+		const rewrite = async (files: TFile[]) => {
+			let n = 0;
+			for (const f of files) {
+				let changed = false;
+				await this.app.vault.process(f, (content) => {
+					const r = renameExerciseInMarkdown(content, fromNames, to);
+					changed = r.count > 0;
+					return r.content;
+				});
+				if (changed) n++;
+			}
+			return n;
+		};
+		const result = { workouts: await rewrite(workouts), templates: await rewrite(templates) };
+
+		if (this.activeWorkout) {
+			const from = new Set(fromNames.map((n) => n.toLowerCase()));
+			for (const ex of this.activeWorkout.workout.exercises) {
+				if (from.has(ex.name.toLowerCase())) ex.name = to;
+			}
+			await this.savePluginData();
+		}
+		return result;
 	}
 
 	/** Set an exercise's type in the library and in every template that uses it. */

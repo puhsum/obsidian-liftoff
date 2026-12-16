@@ -283,6 +283,10 @@ export class HomeView extends ItemView {
 					}
 					await this.renderHome();
 				})();
+			},
+			{
+				preview: (from, to) => this.plugin.previewMerge(from, to),
+				run: (from, to) => this.plugin.mergeExercises(from, to),
 			}
 		).open();
 	}

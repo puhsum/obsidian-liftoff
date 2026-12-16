@@ -1,5 +1,6 @@
 import { App, TFile, TFolder, normalizePath, parseYaml } from "obsidian";
 import type { WorkoutTemplate, TemplateExercise, LiftOffSettings } from "../types";
+import { yamlScalar } from "../utils/merge";
 
 export class TemplateStore {
 	constructor(
@@ -58,10 +59,10 @@ export class TemplateStore {
 
 		const lines: string[] = ["---"];
 		lines.push("type: workout-template");
-		lines.push(`name: ${template.name}`);
+		lines.push(`name: ${yamlScalar(template.name)}`);
 		lines.push("exercises:");
 		for (const ex of template.exercises) {
-			lines.push(`  - name: ${ex.name}`);
+			lines.push(`  - name: ${yamlScalar(ex.name)}`);
 			lines.push(`    targetSets: ${ex.targetSets}`);
 			if (ex.exerciseType === "timer" || ex.exerciseType === "cardio") {
 				lines.push(`    exerciseType: ${ex.exerciseType}`);

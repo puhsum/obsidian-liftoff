@@ -1202,3 +1202,51 @@
 .ln-te-exercise-name {
 	flex: 1;
 }
+
+/* ===== Exercise merge / duplicates ===== */
+.ln-modal-message {
+	white-space: pre-line;
+}
+
+.ln-el-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.ln-el-dupes-btn {
+	font-size: var(--font-ui-small);
+}
+
+.ln-el-dupes:not(:empty) {
+	margin-bottom: 12px;
+	padding: 10px;
+	border-radius: 10px;
+	background: var(--background-secondary);
+}
+
+.ln-el-dupes-hint {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	margin-bottom: 8px;
+}
+
+.ln-el-dupe-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 6px;
+	flex-wrap: wrap;
+}
+
+.ln-el-dupe-keep {
+	flex: 1;
+	min-height: 36px;
+	white-space: normal;
+}
+
+.ln-el-dupe-or {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}

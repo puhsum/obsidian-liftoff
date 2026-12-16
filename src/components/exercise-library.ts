@@ -1,17 +1,43 @@
-import { App, Modal } from "obsidian";
+import { App, FuzzySuggestModal, Modal, Notice } from "obsidian";
 import type { ExerciseLibraryEntry, ExerciseType } from "../types";
 import { ConfirmModal } from "./modals";
+import { findDuplicateSuggestions } from "../utils/merge";
+
+export interface MergeHandlers {
+	preview: (fromNames: string[], to: string) => Promise<{ workouts: number; templates: number }>;
+	run: (fromNames: string[], to: string) => Promise<{ workouts: number; templates: number }>;
+}
+
+class PickExerciseModal extends FuzzySuggestModal<string> {
+	constructor(app: App, private names: string[], placeholder: string, private onPick: (name: string) => void) {
+		super(app);
+		this.setPlaceholder(placeholder);
+	}
+	getItems(): string[] {
+		return this.names;
+	}
+	getItemText(item: string): string {
+		return item;
+	}
+	onChooseItem(item: string): void {
+		this.onPick(item);
+	}
+}
 
 export class ExerciseLibraryModal extends Modal {
 	private library: ExerciseLibraryEntry[];
 	private onSave: (library: ExerciseLibraryEntry[]) => void;
 	private listEl: HTMLElement = null!;
+	private dupesEl: HTMLElement = null!;
+	private showDupes = false;
+	private dismissedPairs = new Set<string>();
 	private editingIndex: number | null = null;
 
 	constructor(
 		app: App,
 		library: ExerciseLibraryEntry[],
-		onSave: (library: ExerciseLibraryEntry[]) => void
+		onSave: (library: ExerciseLibraryEntry[]) => void,
+		private merge?: MergeHandlers
 	) {
 		super(app);
 		this.library = library.map((e) => ({ ...e }));
@@ -23,10 +49,80 @@ export class ExerciseLibraryModal extends Modal {
 		contentEl.empty();
 		contentEl.addClass("ln-exercise-library");
 
-		contentEl.createEl("h3", { text: "Exercise library" });
+		const header = contentEl.createDiv({ cls: "ln-el-header" });
+		header.createEl("h3", { text: "Exercise library" });
+		if (this.merge) {
+			const dupesBtn = header.createEl("button", { cls: "ln-el-dupes-btn", text: "Find duplicates" });
+			dupesBtn.addEventListener("click", () => {
+				this.showDupes = !this.showDupes;
+				this.renderDupes();
+			});
+		}
 
+		this.dupesEl = contentEl.createDiv({ cls: "ln-el-dupes" });
 		this.listEl = contentEl.createDiv({ cls: "ln-el-list" });
 		this.renderList();
+	}
+
+	private renderDupes(): void {
+		this.dupesEl.empty();
+		if (!this.showDupes) return;
+
+		const pairKey = (a: string, b: string) => [a, b].sort().join("\u0000");
+		const suggestions = findDuplicateSuggestions(this.library.map((e) => e.name)).filter(
+			(s) => !this.dismissedPairs.has(pairKey(s.a, s.b))
+		);
+
+		if (suggestions.length === 0) {
+			this.dupesEl.createDiv({ cls: "ln-empty-state", text: "No likely duplicates found." });
+			return;
+		}
+		this.dupesEl.createDiv({
+			cls: "ln-el-dupes-hint",
+			text: "Possible duplicates. Tap the name to keep; the other is merged into it.",
+		});
+		for (const s of suggestions) {
+			const row = this.dupesEl.createDiv({ cls: "ln-el-dupe-row" });
+			const keepA = row.createEl("button", { cls: "ln-el-dupe-keep", text: s.a });
+			row.createSpan({ cls: "ln-el-dupe-or", text: "or" });
+			const keepB = row.createEl("button", { cls: "ln-el-dupe-keep", text: s.b });
+			const dismiss = row.createEl("button", {
+				cls: "ln-el-action-btn",
+				text: "\u00D7",
+				attr: { "aria-label": "Not a duplicate" },
+			});
+			keepA.addEventListener("click", () => void this.confirmMerge(s.b, s.a));
+			keepB.addEventListener("click", () => void this.confirmMerge(s.a, s.b));
+			dismiss.addEventListener("click", () => {
+				this.dismissedPairs.add(pairKey(s.a, s.b));
+				this.renderDupes();
+			});
+		}
+	}
+
+	private async confirmMerge(from: string, to: string): Promise<void> {
+		if (!this.merge || from.toLowerCase() === to.toLowerCase()) return;
+		const preview = await this.merge.preview([from], to);
+		const ok = await new ConfirmModal(
+			this.app,
+			`Merge "${from}" into "${to}"?\n\n` +
+				`Renames it in ${preview.workouts} workout note${preview.workouts === 1 ? "" : "s"} and ` +
+				`${preview.templates} template${preview.templates === 1 ? "" : "s"}, then removes "${from}" ` +
+				`from the library. This can't be undone from LiftOff.`
+		).openAndWait();
+		if (!ok) return;
+
+		const result = await this.merge.run([from], to);
+
+		const fromEntry = this.library.find((e) => e.name === from);
+		const toEntry = this.library.find((e) => e.name === to);
+		if (fromEntry && toEntry && !toEntry.notes && fromEntry.notes) toEntry.notes = fromEntry.notes;
+		this.library = this.library.filter((e) => e.name !== from);
+		this.editingIndex = null;
+		this.save();
+		this.renderDupes();
+		this.renderList();
+		new Notice(`Merged "${from}" into "${to}" (${result.workouts} workouts, ${result.templates} templates).`);
 	}
 
 	private renderList(): void {
@@ -71,6 +167,20 @@ export class ExerciseLibraryModal extends Modal {
 		}
 
 		const actions = row.createDiv({ cls: "ln-el-actions" });
+
+		if (this.merge) {
+			const mergeBtn = actions.createEl("button", {
+				cls: "ln-el-action-btn",
+				text: "\u21C4",
+				attr: { "aria-label": "Merge into another exercise" },
+			});
+			mergeBtn.addEventListener("click", () => {
+				const others = this.library.map((e) => e.name).filter((n) => n !== entry.name);
+				new PickExerciseModal(this.app, others, `Merge "${entry.name}" into\u2026`, (target) => {
+					void this.confirmMerge(entry.name, target);
+				}).open();
+			});
+		}
 
 		const editBtn = actions.createEl("button", {
 			cls: "ln-el-action-btn",

@@ -1,12 +1,13 @@
 import type { Workout } from "../types";
 import { formatDuration } from "./duration";
+import { yamlScalar } from "./merge";
 
 export function workoutToFrontmatter(workout: Workout): string {
 	const lines: string[] = ["---"];
 
 	lines.push(`type: ${workout.type}`);
 	if (workout.template) {
-		lines.push(`template: ${workout.template}`);
+		lines.push(`template: ${yamlScalar(workout.template)}`);
 	}
 	lines.push(`date: "${workout.date}"`);
 	lines.push(`start: "${workout.start}"`);
@@ -19,7 +20,7 @@ export function workoutToFrontmatter(workout: Workout): string {
 
 	lines.push("exercises:");
 	for (const exercise of workout.exercises) {
-		lines.push(`  - name: ${exercise.name}`);
+		lines.push(`  - name: ${yamlScalar(exercise.name)}`);
 		if (exercise.exerciseType === "timer") {
 			lines.push(`    exerciseType: timer`);
 			lines.push(`    workSeconds: ${exercise.workSeconds ?? 0}`);

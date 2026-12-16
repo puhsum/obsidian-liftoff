@@ -9,8 +9,13 @@ export interface ExerciseCardCallbacks {
 	onExerciseChanged: (exercise: Exercise) => void;
 	onSetCompleted?: (set: WorkoutSet) => void;
 	onTypeChangeRequested?: (newType: ExerciseType) => void;
+	/** Reorder within the workout; `canMove` says which directions are possible. */
+	onMoveRequested?: (move: ExerciseMove) => void;
+	canMove?: { up: boolean; down: boolean };
 	onShowGuide?: (catalogId: string) => void;
 }
+
+export type ExerciseMove = "up" | "down" | "top" | "bottom";
 
 export const EXERCISE_TYPE_LABELS: Record<ExerciseType, string> = {
 	weight: "🏋 Weight",
@@ -84,16 +89,35 @@ export class ExerciseCard {
 				this.callbacks.onShowGuide?.(linked);
 			});
 		}
-		if (this.callbacks.onTypeChangeRequested) {
+		if (this.callbacks.onTypeChangeRequested || this.callbacks.onMoveRequested) {
 			const typeBtn = headerRight.createEl("button", {
 				cls: "ln-exercise-type-btn",
 				text: "⋯",
-				attr: { "aria-label": "Change exercise type" },
+				attr: { "aria-label": "Exercise options" },
 			});
 			typeBtn.addEventListener("click", (evt) => {
 				evt.stopPropagation();
 				const current: ExerciseType = this.exercise.exerciseType ?? "weight";
 				const menu = new Menu();
+				const onMove = this.callbacks.onMoveRequested;
+				const can = this.callbacks.canMove ?? { up: true, down: true };
+				if (onMove && (can.up || can.down)) {
+					const moves: [ExerciseMove, string, string, boolean][] = [
+						["up", "Move up", "arrow-up", can.up],
+						["down", "Move down", "arrow-down", can.down],
+						["top", "Move to top", "chevrons-up", can.up],
+						["bottom", "Move to bottom", "chevrons-down", can.down],
+					];
+					for (const [move, title, icon, enabled] of moves) {
+						if (!enabled) continue;
+						menu.addItem((item) => item.setTitle(title).setIcon(icon).onClick(() => onMove(move)));
+					}
+					menu.addSeparator();
+				}
+				if (!this.callbacks.onTypeChangeRequested) {
+					menu.showAtMouseEvent(evt);
+					return;
+				}
 				menu.addItem((item) => item.setTitle("Change type to…").setDisabled(true));
 				for (const t of ["weight", "timer", "cardio"] as ExerciseType[]) {
 					menu.addItem((item) =>

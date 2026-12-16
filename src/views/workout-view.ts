@@ -7,6 +7,7 @@ import { ExercisePickerModal } from "../components/exercise-picker";
 import { ConfirmModal } from "../components/modals";
 import { TimerModal } from "./timer-view";
 import { findLastSetsForExercise } from "../utils/history";
+import { moveItem, moveTarget, remapIndex, type Move } from "../utils/reorder";
 
 export const WORKOUT_VIEW_TYPE = "liftoff-workout";
 
@@ -192,6 +193,8 @@ export class WorkoutView extends ItemView {
 
 	private renderWorkout(): void {
 		const container = this.containerEl.children[1] as HTMLElement;
+		// Stop the old cards' timers/listeners before rebuilding (state lives on the exercise objects).
+		for (const card of this.exerciseCards) card.destroy();
 		container.empty();
 		container.addClass("ln-workout-view");
 		this.exerciseCards = [];
@@ -253,14 +256,22 @@ export class WorkoutView extends ItemView {
 					onShowGuide: (catalogId) => {
 						void this.plugin.showExerciseGuide(catalogId);
 					},
+					onMoveRequested: (move) => {
+						this.moveExercise(cardIndex, move);
+					},
+					canMove: { up: cardIndex > 0, down: cardIndex < this.workout.exercises.length - 1 },
 				}
 			);
 			this.exerciseCards.push(card);
 		}
 
 		// If a rest timer was active before re-render, re-mount it under the same card
-		if (this.activeRestExerciseIndex !== null && this.restTimerIntervalId !== null) {
+		// (the element was just recreated hidden, so show it and refresh its value right away)
+		if (this.activeRestExerciseIndex !== null && this.restTimerIntervalId !== null && this.restStartTime !== null) {
 			this.mountRestTimerAt(this.activeRestExerciseIndex);
+			this.restTimerEl.removeClass("ln-rest-timer-hidden");
+			const valueEl = this.restTimerEl.querySelector(".ln-rest-timer-value");
+			if (valueEl) valueEl.textContent = this.formatElapsed(this.restStartTime);
 		}
 
 		// Bottom actions
@@ -401,6 +412,26 @@ export class WorkoutView extends ItemView {
 		new Notice(`"${current.name}" is now ${newType}.`);
 	}
 
+	/** Reorder an exercise mid-workout; logged sets, running timers and the rest timer move with it. */
+	private moveExercise(index: number, move: Move): void {
+		const count = this.exerciseCards.length;
+		const to = moveTarget(index, count, move);
+		if (to === index) return;
+
+		// Capture live state (sets, running stopwatches) before rebuilding the cards.
+		this.workout.exercises = moveItem(
+			this.exerciseCards.map((c) => c.getExercise()),
+			index,
+			to
+		);
+		if (this.activeRestExerciseIndex !== null) {
+			this.activeRestExerciseIndex = remapIndex(this.activeRestExerciseIndex, index, to);
+		}
+		this.renderWorkout();
+		this.exerciseCards[to]?.getRootEl().scrollIntoView({ block: "nearest", behavior: "smooth" });
+		void this.persistState();
+	}
+
 	private addExercise(name: string, exerciseType: ExerciseType): void {
 		const existing = this.plugin.settings.exerciseLibrary.find((e) => e.name === name);
 		if (!existing) {
@@ -496,6 +527,8 @@ export class WorkoutView extends ItemView {
 	}
 
 	onClose(): Promise<void> {
+		for (const card of this.exerciseCards) card.destroy();
+		this.exerciseCards = [];
 		if (this.timerIntervalId !== null) {
 			window.clearInterval(this.timerIntervalId);
 		}

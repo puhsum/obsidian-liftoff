@@ -62,6 +62,7 @@ src/
     duration.ts            formatDuration(seconds) / parseDuration("mm:ss")
     filename.ts            Workout filename generation
     history.ts             Look up last exercise data from recent workouts
+    reorder.ts             Move helpers for reordering exercises
     timer-schedule.ts      Wall-clock timer math (interval position, run clock)
     merge.ts               Duplicate detection + surgical exercise rename in notes; yamlScalar
     stats.ts               Dashboard statistics (streaks, weekly buckets, est. 1RM)

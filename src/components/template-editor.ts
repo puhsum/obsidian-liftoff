@@ -1,6 +1,7 @@
 import { App, Menu, Modal } from "obsidian";
 import type { WorkoutTemplate, ExerciseLibraryEntry, ExerciseType } from "../types";
 import { EXERCISE_TYPE_LABELS } from "./exercise-card";
+import { moveItem, moveTarget, type Move } from "../utils/reorder";
 import { ExercisePickerModal } from "./exercise-picker";
 
 export class TemplateEditorModal extends Modal {
@@ -113,7 +114,31 @@ export class TemplateEditorModal extends Modal {
 				}
 				menu.showAtMouseEvent(evt);
 			});
-			row.createSpan({ cls: "ln-te-exercise-name", text: ex.name });
+			const nameEl = row.createSpan({ cls: "ln-te-exercise-name", text: ex.name });
+			const count = this.template.exercises.length;
+			if (count > 1) {
+				nameEl.addClass("ln-te-movable");
+				nameEl.setAttr("aria-label", "Reorder");
+				nameEl.addEventListener("click", (evt) => {
+					const menu = new Menu();
+					const moves: [Move, string, string, boolean][] = [
+						["up", "Move up", "arrow-up", i > 0],
+						["down", "Move down", "arrow-down", i < count - 1],
+						["top", "Move to top", "chevrons-up", i > 0],
+						["bottom", "Move to bottom", "chevrons-down", i < count - 1],
+					];
+					for (const [move, title, icon, enabled] of moves) {
+						if (!enabled) continue;
+						menu.addItem((item) =>
+							item.setTitle(title).setIcon(icon).onClick(() => {
+								this.template.exercises = moveItem(this.template.exercises, i, moveTarget(i, count, move));
+								this.renderExercises();
+							})
+						);
+					}
+					menu.showAtMouseEvent(evt);
+				});
+			}
 
 			const controls = row.createDiv({ cls: "ln-te-exercise-controls" });
 

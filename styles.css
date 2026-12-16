@@ -1714,3 +1714,14 @@
 	border-radius: 6px;
 	cursor: pointer;
 }
+
+/* ===== Reorder ===== */
+.ln-te-movable {
+	cursor: pointer;
+}
+
+.ln-te-movable::after {
+	content: " \21C5";
+	color: var(--text-faint);
+	font-size: 0.85em;
+}

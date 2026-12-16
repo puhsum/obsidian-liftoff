@@ -47,6 +47,7 @@ jobs:
             main.js
             manifest.json
             styles.css
+            catalog.json
 
       - name: Publish release assets
         env:
@@ -62,4 +63,4 @@ jobs:
           gh release upload "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --clobber \
-            main.js manifest.json styles.css
+            main.js manifest.json styles.css catalog.json

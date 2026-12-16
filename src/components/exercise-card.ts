@@ -9,6 +9,7 @@ export interface ExerciseCardCallbacks {
 	onExerciseChanged: (exercise: Exercise) => void;
 	onSetCompleted?: (set: WorkoutSet) => void;
 	onTypeChangeRequested?: (newType: ExerciseType) => void;
+	onShowGuide?: (catalogId: string) => void;
 }
 
 export const EXERCISE_TYPE_LABELS: Record<ExerciseType, string> = {
@@ -69,6 +70,20 @@ export class ExerciseCard {
 		});
 
 		const headerRight = header.createDiv({ cls: "ln-exercise-header-right" });
+		const linked = this.settings.exerciseLibrary.find(
+			(e) => e.name.toLowerCase() === this.exercise.name.toLowerCase()
+		)?.catalogId;
+		if (linked && this.callbacks.onShowGuide) {
+			const guideBtn = headerRight.createEl("button", {
+				cls: "ln-exercise-type-btn",
+				text: "\u25B6",
+				attr: { "aria-label": "How to do this exercise" },
+			});
+			guideBtn.addEventListener("click", (evt) => {
+				evt.stopPropagation();
+				this.callbacks.onShowGuide?.(linked);
+			});
+		}
 		if (this.callbacks.onTypeChangeRequested) {
 			const typeBtn = headerRight.createEl("button", {
 				cls: "ln-exercise-type-btn",

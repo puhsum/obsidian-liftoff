@@ -12,7 +12,8 @@ export class ExercisePickerModal extends Modal {
 		app: App,
 		library: ExerciseLibraryEntry[],
 		recentNames: string[],
-		onSelect: (name: string, exerciseType: ExerciseType) => void
+		onSelect: (name: string, exerciseType: ExerciseType) => void,
+		private browseCatalog?: (query: string) => void
 	) {
 		super(app);
 		this.library = library;
@@ -36,6 +37,18 @@ export class ExercisePickerModal extends Modal {
 				placeholder: "Search exercises...",
 			},
 		});
+
+		if (this.browseCatalog) {
+			const browseBtn = contentEl.createEl("button", {
+				cls: "ln-catalog-open-btn",
+				text: "\uD83D\uDCDA Browse exercise catalog (with animations)",
+			});
+			browseBtn.addEventListener("click", () => {
+				const q = this.searchInput.value.trim();
+				this.close();
+				this.browseCatalog?.(q);
+			});
+		}
 
 		this.resultsEl = contentEl.createDiv({ cls: "ln-exercise-results" });
 

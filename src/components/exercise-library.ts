@@ -2,6 +2,12 @@ import { App, FuzzySuggestModal, Modal, Notice } from "obsidian";
 import type { ExerciseLibraryEntry, ExerciseType } from "../types";
 import { ConfirmModal } from "./modals";
 import { findDuplicateSuggestions } from "../utils/merge";
+import type { CatalogExercise } from "../utils/catalog";
+
+export interface CatalogHandlers {
+	pick: (query: string, onPick: (ex: CatalogExercise) => void) => void;
+	show: (catalogId: string) => void;
+}
 
 export interface MergeHandlers {
 	preview: (fromNames: string[], to: string) => Promise<{ workouts: number; templates: number }>;
@@ -37,7 +43,8 @@ export class ExerciseLibraryModal extends Modal {
 		app: App,
 		library: ExerciseLibraryEntry[],
 		onSave: (library: ExerciseLibraryEntry[]) => void,
-		private merge?: MergeHandlers
+		private merge?: MergeHandlers,
+		private catalog?: CatalogHandlers
 	) {
 		super(app);
 		this.library = library.map((e) => ({ ...e }));
@@ -161,6 +168,14 @@ export class ExerciseLibraryModal extends Modal {
 			nameRow.createSpan({ cls: "ln-el-type-badge", text: "\uD83C\uDFC3" });
 		}
 		nameRow.createSpan({ cls: "ln-el-name", text: entry.name });
+		if (entry.catalogId && this.catalog) {
+			const guide = nameRow.createEl("button", {
+				cls: "ln-el-guide-btn",
+				text: "\u25B6",
+				attr: { "aria-label": "Show animation and instructions" },
+			});
+			guide.addEventListener("click", () => this.catalog?.show(entry.catalogId!));
+		}
 
 		if (entry.notes) {
 			info.createDiv({ cls: "ln-el-notes-preview", text: entry.notes });
@@ -248,6 +263,23 @@ export class ExerciseLibraryModal extends Modal {
 		timerBtn.addEventListener("click", () => { currentType = "timer"; setActive(timerBtn); });
 		cardioBtn.addEventListener("click", () => { currentType = "cardio"; setActive(cardioBtn); });
 
+		// Catalog link (GIF + instructions)
+		let catalogId = entry.catalogId;
+		if (this.catalog) {
+			const linkRow = row.createDiv({ cls: "ln-el-type-row" });
+			linkRow.createSpan({ cls: "ln-el-edit-label", text: "Catalog" });
+			const linkBtn = linkRow.createEl("button", {
+				cls: "ln-el-type-btn",
+				text: catalogId ? "Linked \u2713 (change)" : "Link to catalog exercise",
+			});
+			linkBtn.addEventListener("click", () => {
+				this.catalog?.pick(nameInput.value.trim() || entry.name, (ex) => {
+					catalogId = ex.id;
+					linkBtn.setText("Linked \u2713 (change)");
+				});
+			});
+		}
+
 		// Notes
 		row.createDiv({ cls: "ln-el-edit-label", text: "Notes" });
 		const notesInput = row.createEl("textarea", {
@@ -278,6 +310,7 @@ export class ExerciseLibraryModal extends Modal {
 			entry.name = newName;
 			entry.exerciseType = currentType === "weight" ? undefined : currentType;
 			entry.notes = notesInput.value.trim() || undefined;
+			entry.catalogId = catalogId;
 			this.editingIndex = null;
 			this.save();
 			this.renderList();

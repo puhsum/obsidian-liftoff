@@ -250,6 +250,9 @@ export class WorkoutView extends ItemView {
 					onTypeChangeRequested: (newType) => {
 						void this.changeExerciseType(cardIndex, newType);
 					},
+					onShowGuide: (catalogId) => {
+						void this.plugin.showExerciseGuide(catalogId);
+					},
 				}
 			);
 			this.exerciseCards.push(card);
@@ -362,6 +365,9 @@ export class WorkoutView extends ItemView {
 			recentNames,
 			(name, exerciseType) => {
 				this.addExercise(name, exerciseType);
+			},
+			(query) => {
+				void this.plugin.browseCatalog((name, type) => this.addExercise(name, type), query);
 			}
 		).open();
 	}

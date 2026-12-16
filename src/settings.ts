@@ -40,6 +40,19 @@ export class LiftOffSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
+			.setName("Exercise animations")
+			.setDesc(
+				"Show exercise GIFs in the exercise catalog. They are loaded from GitHub when you view them " +
+					"(needs internet); nothing is downloaded into your vault. Media \u00A9 Gym visual \u2014 https://gymvisual.com/"
+			)
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.showExerciseMedia).onChange(async (value) => {
+					this.plugin.settings.showExerciseMedia = value;
+					await this.plugin.saveSettings();
+				})
+			);
+
+		new Setting(containerEl)
 			.setName("Weight unit")
 			.setDesc("Default weight unit for new sets")
 			.addDropdown((dropdown) =>

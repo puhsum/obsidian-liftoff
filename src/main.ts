@@ -1,5 +1,7 @@
 import { Plugin, WorkspaceLeaf, Notice, TFile, normalizePath } from "obsidian";
 import { renameExerciseInMarkdown } from "./utils/merge";
+import { displayName, type Catalog, type CatalogExercise } from "./utils/catalog";
+import { CatalogBrowserModal, CatalogDetailModal } from "./components/catalog-modal";
 import {
 	DEFAULT_SETTINGS,
 	type ActiveWorkout,
@@ -185,6 +187,70 @@ export default class LiftOffPlugin extends Plugin {
 		if (view instanceof WorkoutView) {
 			view.resume(active);
 		}
+	}
+
+	private catalog: Catalog | null = null;
+
+	/** Load catalog.json (shipped next to main.js) on first use. */
+	async loadCatalog(): Promise<Catalog | null> {
+		if (this.catalog) return this.catalog;
+		const path = normalizePath(`${this.manifest.dir}/catalog.json`);
+		try {
+			this.catalog = JSON.parse(await this.app.vault.adapter.read(path)) as Catalog;
+		} catch {
+			new Notice("Exercise catalog not found. Copy catalog.json into the LiftOff plugin folder.");
+			return null;
+		}
+		return this.catalog;
+	}
+
+	/** Add (or link) a catalog exercise to the library; returns the library name and type. */
+	async addCatalogExercise(ex: CatalogExercise): Promise<{ name: string; type: ExerciseType }> {
+		const byId = this.settings.exerciseLibrary.find((e) => e.catalogId === ex.id);
+		if (byId) return { name: byId.name, type: byId.exerciseType ?? "weight" };
+
+		const name = displayName(ex);
+		const type: ExerciseType = ex.c === "cardio" ? "cardio" : "weight";
+		const existing = this.settings.exerciseLibrary.find((e) => e.name.toLowerCase() === name.toLowerCase());
+		if (existing) {
+			existing.catalogId = ex.id;
+		} else {
+			this.settings.exerciseLibrary.push({
+				name,
+				exerciseType: type === "weight" ? undefined : type,
+				catalogId: ex.id,
+			});
+		}
+		await this.saveSettings();
+		return { name: existing?.name ?? name, type: existing?.exerciseType ?? type };
+	}
+
+	/** Open the catalog browser; `onChosen` receives the library name/type of the picked exercise. */
+	async browseCatalog(onChosen: (name: string, type: ExerciseType) => void, initialQuery = ""): Promise<void> {
+		const catalog = await this.loadCatalog();
+		if (!catalog) return;
+		new CatalogBrowserModal(this.app, catalog, this.settings.showExerciseMedia, (ex) => {
+			void this.addCatalogExercise(ex).then(({ name, type }) => onChosen(name, type));
+		}, { initialQuery }).open();
+	}
+
+	/** Pick a catalog exercise to link to an existing library entry. */
+	async pickCatalogExercise(initialQuery: string, onPick: (ex: CatalogExercise) => void): Promise<void> {
+		const catalog = await this.loadCatalog();
+		if (!catalog) return;
+		new CatalogBrowserModal(this.app, catalog, this.settings.showExerciseMedia, onPick, {
+			initialQuery,
+			title: "Link to catalog exercise",
+			addLabel: "Link this exercise",
+		}).open();
+	}
+
+	/** Show GIF + instructions for a library exercise linked to the catalog. */
+	async showExerciseGuide(catalogId: string): Promise<void> {
+		const catalog = await this.loadCatalog();
+		const ex = catalog?.exercises.find((e) => e.id === catalogId);
+		if (!catalog || !ex) return;
+		new CatalogDetailModal(this.app, catalog, ex, this.settings.showExerciseMedia).open();
 	}
 
 	/** Workout and template notes that LiftOff owns (folders searched recursively). */

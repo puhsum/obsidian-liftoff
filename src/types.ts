@@ -57,6 +57,8 @@ export interface ExerciseLibraryEntry {
 	name: string;
 	exerciseType?: ExerciseType;
 	notes?: string;
+	/** id in the exercise catalog (catalog.json), for the GIF + instructions */
+	catalogId?: string;
 }
 
 export interface LiftOffSettings {
@@ -68,6 +70,8 @@ export interface LiftOffSettings {
 	defaultWorkDuration: number; // seconds, for timer exercises
 	defaultRestIntervalDuration: number; // seconds, for timer exercises
 	exerciseLibrary: ExerciseLibraryEntry[];
+	/** show exercise GIFs/thumbnails (loaded from the dataset's GitHub repo) */
+	showExerciseMedia: boolean;
 }
 
 export const DEFAULT_SETTINGS: LiftOffSettings = {
@@ -79,4 +83,5 @@ export const DEFAULT_SETTINGS: LiftOffSettings = {
 	defaultWorkDuration: 40,
 	defaultRestIntervalDuration: 20,
 	exerciseLibrary: [],
+	showExerciseMedia: true,
 };

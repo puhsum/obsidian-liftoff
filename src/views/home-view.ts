@@ -267,6 +267,9 @@ export class HomeView extends ItemView {
 					new Notice(`Template "${updated.name}" saved.`);
 					await this.renderHome();
 				})();
+			},
+			(query, onChosen) => {
+				void this.plugin.browseCatalog(onChosen, query);
 			}
 		).open();
 	}
@@ -295,6 +298,10 @@ export class HomeView extends ItemView {
 			{
 				preview: (from, to) => this.plugin.previewMerge(from, to),
 				run: (from, to) => this.plugin.mergeExercises(from, to),
+			},
+			{
+				pick: (query, onPick) => void this.plugin.pickCatalogExercise(query, onPick),
+				show: (id) => void this.plugin.showExerciseGuide(id),
 			}
 		).open();
 	}

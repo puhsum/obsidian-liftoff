@@ -15,7 +15,8 @@ export class TemplateEditorModal extends Modal {
 		template: WorkoutTemplate,
 		library: ExerciseLibraryEntry[],
 		recentNames: string[],
-		onSave: (template: WorkoutTemplate) => void
+		onSave: (template: WorkoutTemplate) => void,
+		private browseCatalog?: (query: string, onChosen: (name: string, type: ExerciseType) => void) => void
 	) {
 		super(app);
 		this.template = {
@@ -47,13 +48,11 @@ export class TemplateEditorModal extends Modal {
 				this.library,
 				this.recentNames,
 				(name, exerciseType) => {
-					this.template.exercises.push({
-						name,
-						targetSets: 3,
-						exerciseType: exerciseType === "weight" ? undefined : exerciseType,
-					});
-					this.renderExercises();
-				}
+					this.addToTemplate(name, exerciseType);
+				},
+				this.browseCatalog
+					? (query) => this.browseCatalog?.(query, (name, type) => this.addToTemplate(name, type))
+					: undefined
 			).open();
 		});
 
@@ -65,6 +64,15 @@ export class TemplateEditorModal extends Modal {
 			this.onSave(this.template);
 			this.close();
 		});
+	}
+
+	private addToTemplate(name: string, exerciseType: ExerciseType): void {
+		this.template.exercises.push({
+			name,
+			targetSets: 3,
+			exerciseType: exerciseType === "weight" ? undefined : exerciseType,
+		});
+		this.renderExercises();
 	}
 
 	private renderExercises(): void {

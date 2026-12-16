@@ -17,10 +17,11 @@ Node version: 25 (see `.nvmrc`). TypeScript 5, ESNext modules, bundled to CJS by
 
 ## Deploying to a test vault
 
-Copy three files to `.obsidian/plugins/liftoff/` in the test vault:
+Copy four files to `.obsidian/plugins/liftoff/` in the test vault:
 - `main.js`
 - `manifest.json`
 - `styles.css`
+- `catalog.json` (exercise catalog, loaded lazily; rebuild with `node scripts/build-catalog.mjs <exercises.json> <commit sha>`)
 
 Reload: toggle the plugin off/on in Community Plugins, or use **Reload app without saving**.
 
@@ -28,7 +29,8 @@ Reload: toggle the plugin off/on in Community Plugins, or use **Reload app witho
 
 - **Mobile-safe**: no Node-only APIs (`fs`, `path`, `child_process`). Use Obsidian vault/metadata APIs only.
 - **`isDesktopOnly: false`** in `manifest.json` — do not change.
-- **No external services**: all data stays as markdown in the vault.
+- **No external services**: all data stays as markdown in the vault. One deliberate exception: the exercise catalog displays GIFs/thumbnails straight from the `hasaneyldrm/exercises-dataset` GitHub repo (pinned commit), toggled by the "Exercise animations" setting. That media is © Gym visual and NOT MIT. Never copy it into the repo or the vault, and always show the attribution. The exercise *data* in `catalog.json` is MIT.
+- **Timers are wall-clock based**: never count `setInterval` ticks. Store a start timestamp and derive elapsed time (see `utils/timer-schedule.ts`); running state is persisted in `activeWorkout` so it survives backgrounding/reloads.
 
 ## Architecture
 
@@ -38,6 +40,7 @@ src/
   types.ts                 All shared TypeScript types
   views/
     home-view.ts           Home screen (templates, recent workouts)
+    dashboard-view.ts      Progress dashboard (tiles, heatmap, weekly bars, per-exercise trend)
     workout-view.ts        Active workout logging screen
     timer-view.ts          Rest timer modal
   components/
@@ -48,6 +51,7 @@ src/
     timer-block.ts         Interval timer widget (for "timer" exercises)
     cardio-block.ts        Count-up stopwatch widget (for "cardio" exercises)
     timer-display.ts       Rest timer countdown widget
+    catalog-modal.ts       Exercise catalog browser + detail (GIF, steps)
     modals.ts              Reusable confirm/text-input modals
     template-editor.ts     Template editor modal
   storage/
@@ -58,6 +62,10 @@ src/
     duration.ts            formatDuration(seconds) / parseDuration("mm:ss")
     filename.ts            Workout filename generation
     history.ts             Look up last exercise data from recent workouts
+    timer-schedule.ts      Wall-clock timer math (interval position, run clock)
+    merge.ts               Duplicate detection + surgical exercise rename in notes; yamlScalar
+    stats.ts               Dashboard statistics (streaks, weekly buckets, est. 1RM)
+    catalog.ts             Exercise catalog types + search
 tests/
   utils/                   Pure unit tests (no Obsidian runtime)
   mocks/obsidian.ts        Minimal Obsidian API mock for tests

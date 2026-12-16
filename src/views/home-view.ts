@@ -46,6 +46,14 @@ export class HomeView extends ItemView {
 			void this.plugin.startWorkout(null);
 		});
 
+		const progressBtn = container.createEl("button", {
+			cls: "ln-progress-btn",
+			text: "\uD83D\uDCC8 Progress",
+		});
+		progressBtn.addEventListener("click", () => {
+			void this.plugin.showDashboard();
+		});
+
 		const templatesSection = container.createDiv({ cls: "ln-section" });
 		const templatesHeader = templatesSection.createDiv({ cls: "ln-section-header" });
 		templatesHeader.createSpan({

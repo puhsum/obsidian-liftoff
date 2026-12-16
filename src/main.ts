@@ -13,6 +13,7 @@ import { WorkoutStore } from "./storage/workout-store";
 import { TemplateStore } from "./storage/template-store";
 import { HomeView, HOME_VIEW_TYPE } from "./views/home-view";
 import { WorkoutView, WORKOUT_VIEW_TYPE } from "./views/workout-view";
+import { DashboardView, DASHBOARD_VIEW_TYPE } from "./views/dashboard-view";
 import { ConfirmModal } from "./components/modals";
 
 interface PluginData {
@@ -34,6 +35,7 @@ export default class LiftOffPlugin extends Plugin {
 
 		this.registerView(HOME_VIEW_TYPE, (leaf) => new HomeView(leaf, this));
 		this.registerView(WORKOUT_VIEW_TYPE, (leaf) => new WorkoutView(leaf, this));
+		this.registerView(DASHBOARD_VIEW_TYPE, (leaf) => new DashboardView(leaf, this));
 
 		this.addSettingTab(new LiftOffSettingTab(this.app, this));
 
@@ -46,6 +48,14 @@ export default class LiftOffPlugin extends Plugin {
 			name: "Open home",
 			callback: () => {
 				void this.showHomeView();
+			},
+		});
+
+		this.addCommand({
+			id: "open-progress",
+			name: "Open progress dashboard",
+			callback: () => {
+				void this.showDashboard();
 			},
 		});
 
@@ -76,7 +86,8 @@ export default class LiftOffPlugin extends Plugin {
 		// Reuse an existing plugin leaf to avoid "No tab group" errors
 		const existing =
 			this.app.workspace.getLeavesOfType(HOME_VIEW_TYPE)[0] ??
-			this.app.workspace.getLeavesOfType(WORKOUT_VIEW_TYPE)[0];
+			this.app.workspace.getLeavesOfType(WORKOUT_VIEW_TYPE)[0] ??
+			this.app.workspace.getLeavesOfType(DASHBOARD_VIEW_TYPE)[0];
 		return existing ?? this.app.workspace.getLeaf(false);
 	}
 
@@ -95,6 +106,17 @@ export default class LiftOffPlugin extends Plugin {
 			type: HOME_VIEW_TYPE,
 			active: true,
 		});
+		await this.app.workspace.revealLeaf(leaf);
+	}
+
+	async showDashboard(): Promise<void> {
+		const leaf = this.getOrCreateLeaf();
+		for (const type of [HOME_VIEW_TYPE, WORKOUT_VIEW_TYPE, DASHBOARD_VIEW_TYPE]) {
+			for (const l of this.app.workspace.getLeavesOfType(type)) {
+				if (l !== leaf) l.detach();
+			}
+		}
+		await leaf.setViewState({ type: DASHBOARD_VIEW_TYPE, active: true });
 		await this.app.workspace.revealLeaf(leaf);
 	}
 

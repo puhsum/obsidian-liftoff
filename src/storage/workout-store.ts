@@ -2,6 +2,7 @@ import { App, TFile, TFolder, normalizePath } from "obsidian";
 import type { Workout, Exercise, WorkoutSet, LiftOffSettings } from "../types";
 import { workoutToFullMarkdown } from "../utils/frontmatter";
 import { generateWorkoutFilename } from "../utils/filename";
+import { formatDuration } from "../utils/duration";
 
 export interface RecentWorkout {
 	filename: string;
@@ -64,6 +65,16 @@ export class WorkoutStore {
 		return workouts.slice(0, limit);
 	}
 
+	/** Every workout in the folder, newest first. */
+	getAllWorkouts(): Workout[] {
+		const out: Workout[] = [];
+		for (const meta of this.getRecentWorkouts(Number.MAX_SAFE_INTEGER)) {
+			const w = this.parseWorkoutFile(meta.path);
+			if (w) out.push(w);
+		}
+		return out;
+	}
+
 	parseWorkoutFile(path: string): Workout | null {
 		const file = this.app.vault.getAbstractFileByPath(path);
 		if (!(file instanceof TFile)) return null;
@@ -91,7 +102,13 @@ export class WorkoutStore {
 						name: String(ex.name),
 						exerciseType: "cardio",
 						sets: [],
-						duration: ex.duration ? String(ex.duration) : undefined,
+						// Unquoted "5:05" may come back from YAML as sexagesimal seconds (305).
+						duration:
+							typeof ex.duration === "number"
+								? formatDuration(ex.duration)
+								: ex.duration
+									? String(ex.duration)
+									: undefined,
 					});
 				} else {
 					const sets: WorkoutSet[] = [];

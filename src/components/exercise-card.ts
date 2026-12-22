@@ -12,6 +12,8 @@ export interface ExerciseCardCallbacks {
 	/** Reorder within the workout; `canMove` says which directions are possible. */
 	onMoveRequested?: (move: ExerciseMove) => void;
 	canMove?: { up: boolean; down: boolean };
+	/** Take the exercise out of the current workout. */
+	onRemoveRequested?: () => void;
 	onShowGuide?: (catalogId: string) => void;
 }
 
@@ -97,7 +99,7 @@ export class ExerciseCard {
 				this.callbacks.onShowGuide?.(linked);
 			});
 		}
-		if (this.callbacks.onTypeChangeRequested || this.callbacks.onMoveRequested) {
+		if (this.callbacks.onTypeChangeRequested || this.callbacks.onMoveRequested || this.callbacks.onRemoveRequested) {
 			const typeBtn = headerRight.createEl("button", {
 				cls: "ln-exercise-type-btn",
 				text: "⋯",
@@ -134,6 +136,11 @@ export class ExerciseCard {
 							},
 						});
 					}
+				}
+				const onRemove = this.callbacks.onRemoveRequested;
+				if (onRemove) {
+					if (items.length) items.push("separator");
+					items.push({ label: "Remove exercise", icon: "x", danger: true, onClick: onRemove });
 				}
 				showPopover(typeBtn, items);
 			});

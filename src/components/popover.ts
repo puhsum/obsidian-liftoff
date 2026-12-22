@@ -7,6 +7,8 @@ export type PopoverItem =
 			icon?: string;
 			checked?: boolean;
 			disabled?: boolean;
+			/** Destructive action, shown in the error color */
+			danger?: boolean;
 			onClick: () => void;
 	  }
 	| { heading: string }
@@ -43,7 +45,7 @@ export function showPopover(anchor: HTMLElement, items: PopoverItem[]): void {
 			continue;
 		}
 		const row = el.createEl("button", {
-			cls: `ln-popover-item${item.checked ? " is-checked" : ""}`,
+			cls: `ln-popover-item${item.checked ? " is-checked" : ""}${item.danger ? " is-danger" : ""}`,
 			attr: { role: "menuitem", type: "button" },
 		});
 		const iconEl = row.createSpan({ cls: "ln-popover-icon" });

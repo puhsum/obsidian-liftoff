@@ -260,6 +260,9 @@ export class WorkoutView extends ItemView {
 					onMoveRequested: (move) => {
 						this.moveExercise(cardIndex, move);
 					},
+					onRemoveRequested: () => {
+						void this.removeExercise(cardIndex);
+					},
 					canMove: { up: cardIndex > 0, down: cardIndex < this.workout.exercises.length - 1 },
 				}
 			);
@@ -430,6 +433,35 @@ export class WorkoutView extends ItemView {
 		}
 		this.renderWorkout();
 		this.exerciseCards[to]?.getRootEl().scrollIntoView({ block: "nearest", behavior: "smooth" });
+		void this.persistState();
+	}
+
+	/** Take an exercise out of this workout (it stays in the library). Asks first if something was logged. */
+	private async removeExercise(index: number): Promise<void> {
+		const current = this.exerciseCards[index]?.getExercise();
+		if (!current) return;
+
+		const hasData =
+			current.sets.some((s) => s.completed) ||
+			!!current.duration ||
+			current.cardioStartedAt !== undefined ||
+			current.timerClock !== undefined;
+		if (hasData) {
+			const ok = await new ConfirmModal(
+				this.app,
+				`Remove "${current.name}" from this workout? What you logged for it will be lost.`
+			).openAndWait();
+			if (!ok) return;
+		}
+
+		// Capture live state (sets, running stopwatches) before rebuilding the cards.
+		this.workout.exercises = this.exerciseCards.map((c) => c.getExercise()).filter((_, i) => i !== index);
+		if (this.activeRestExerciseIndex === index) {
+			this.stopRestTimer();
+		} else if (this.activeRestExerciseIndex !== null && this.activeRestExerciseIndex > index) {
+			this.activeRestExerciseIndex--;
+		}
+		this.renderWorkout();
 		void this.persistState();
 	}
 

@@ -1802,6 +1802,11 @@
 	color: var(--text-muted);
 }
 
+.ln-popover-item.is-danger,
+.ln-popover-item.is-danger .ln-popover-icon {
+	color: var(--text-error);
+}
+
 .ln-popover-item.is-checked .ln-popover-icon,
 .ln-popover-check {
 	color: var(--interactive-accent);

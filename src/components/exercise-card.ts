@@ -12,6 +12,8 @@ export interface ExerciseCardCallbacks {
 	/** Reorder within the workout; `canMove` says which directions are possible. */
 	onMoveRequested?: (move: ExerciseMove) => void;
 	canMove?: { up: boolean; down: boolean };
+	/** Switch to a different exercise (picked the wrong one). */
+	onChangeRequested?: () => void;
 	/** Take the exercise out of the current workout. */
 	onRemoveRequested?: () => void;
 	onShowGuide?: (catalogId: string) => void;
@@ -99,7 +101,12 @@ export class ExerciseCard {
 				this.callbacks.onShowGuide?.(linked);
 			});
 		}
-		if (this.callbacks.onTypeChangeRequested || this.callbacks.onMoveRequested || this.callbacks.onRemoveRequested) {
+		if (
+			this.callbacks.onChangeRequested ||
+			this.callbacks.onTypeChangeRequested ||
+			this.callbacks.onMoveRequested ||
+			this.callbacks.onRemoveRequested
+		) {
 			const typeBtn = headerRight.createEl("button", {
 				cls: "ln-exercise-type-btn",
 				text: "⋯",
@@ -111,7 +118,10 @@ export class ExerciseCard {
 				const items: PopoverItem[] = [];
 				const onMove = this.callbacks.onMoveRequested;
 				const can = this.callbacks.canMove ?? { up: true, down: true };
+				const onChange = this.callbacks.onChangeRequested;
+				if (onChange) items.push({ label: "Change exercise", icon: "pencil", onClick: onChange });
 				if (onMove && (can.up || can.down)) {
+					if (items.length) items.push("separator");
 					const moves: [ExerciseMove, string, string, boolean][] = [
 						["up", "Move up", "arrow-up", can.up],
 						["down", "Move down", "arrow-down", can.down],

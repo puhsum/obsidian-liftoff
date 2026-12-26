@@ -13,7 +13,8 @@ export class ExercisePickerModal extends Modal {
 		library: ExerciseLibraryEntry[],
 		recentNames: string[],
 		onSelect: (name: string, exerciseType: ExerciseType) => void,
-		private browseCatalog?: (query: string) => void
+		private browseCatalog?: (query: string) => void,
+		private title = "Add exercise"
 	) {
 		super(app);
 		this.library = library;
@@ -28,7 +29,7 @@ export class ExercisePickerModal extends Modal {
 		contentEl.empty();
 		contentEl.addClass("ln-exercise-picker");
 
-		contentEl.createEl("h3", { text: "Add exercise" });
+		contentEl.createEl("h3", { text: this.title });
 
 		this.searchInput = contentEl.createEl("input", {
 			cls: "ln-exercise-search",

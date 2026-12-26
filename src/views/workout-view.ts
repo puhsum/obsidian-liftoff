@@ -9,6 +9,7 @@ import { ConfirmModal } from "../components/modals";
 import { TimerModal } from "./timer-view";
 import { findLastSetsForExercise } from "../utils/history";
 import { moveItem, moveTarget, remapIndex, type Move } from "../utils/reorder";
+import { hasLoggedData, swapExercise, swapLosesData } from "../utils/swap";
 
 export const WORKOUT_VIEW_TYPE = "liftoff-workout";
 
@@ -260,6 +261,9 @@ export class WorkoutView extends ItemView {
 					onMoveRequested: (move) => {
 						this.moveExercise(cardIndex, move);
 					},
+					onChangeRequested: () => {
+						this.openChangePicker(cardIndex);
+					},
 					onRemoveRequested: () => {
 						void this.removeExercise(cardIndex);
 					},
@@ -369,6 +373,19 @@ export class WorkoutView extends ItemView {
 	}
 
 	private openExercisePicker(): void {
+		this.pickExercise("Add exercise", (name, type) => this.addExercise(name, type));
+	}
+
+	/** Pick a different exercise to put in place of the one at `index`. */
+	private openChangePicker(index: number): void {
+		const current = this.workout.exercises[index];
+		if (!current) return;
+		this.pickExercise(`Change "${current.name}" to`, (name, type) => {
+			void this.changeExercise(index, name, type);
+		});
+	}
+
+	private pickExercise(title: string, onPick: (name: string, exerciseType: ExerciseType) => void): void {
 		const recentNames = this.recentWorkouts
 			.flatMap((w) => w.exercises.map((e) => e.name))
 			.filter((name, i, arr) => arr.indexOf(name) === i)
@@ -378,12 +395,11 @@ export class WorkoutView extends ItemView {
 			this.app,
 			this.plugin.settings.exerciseLibrary,
 			recentNames,
-			(name, exerciseType) => {
-				this.addExercise(name, exerciseType);
-			},
+			onPick,
 			(query) => {
-				void this.plugin.browseCatalog((name, type) => this.addExercise(name, type), query);
-			}
+				void this.plugin.browseCatalog(onPick, query);
+			},
+			title
 		).open();
 	}
 
@@ -436,17 +452,39 @@ export class WorkoutView extends ItemView {
 		void this.persistState();
 	}
 
+	/**
+	 * Swap the exercise at `index` for another one, in place (e.g. "Run" → "Hill walk").
+	 * Logged data and running timers carry over when both are the same type.
+	 */
+	private async changeExercise(index: number, name: string, exerciseType: ExerciseType): Promise<void> {
+		const current = this.exerciseCards[index]?.getExercise();
+		if (!current || current.name === name) return;
+
+		const fresh = this.buildExercise(name, exerciseType);
+		const losesData = swapLosesData(current, fresh);
+		if (losesData) {
+			const ok = await new ConfirmModal(
+				this.app,
+				`Change "${current.name}" to "${name}" (${exerciseType})? What you logged for "${current.name}" in this workout will be cleared.`
+			).openAndWait();
+			if (!ok) return;
+		}
+
+		this.ensureInLibrary(name, exerciseType);
+		// Capture live state (sets, running stopwatches) before rebuilding the cards.
+		this.workout.exercises = this.exerciseCards.map((c) => c.getExercise());
+		this.workout.exercises[index] = swapExercise(this.workout.exercises[index]!, fresh);
+		if (losesData && this.activeRestExerciseIndex === index) this.stopRestTimer();
+		this.renderWorkout();
+		void this.persistState();
+	}
+
 	/** Take an exercise out of this workout (it stays in the library). Asks first if something was logged. */
 	private async removeExercise(index: number): Promise<void> {
 		const current = this.exerciseCards[index]?.getExercise();
 		if (!current) return;
 
-		const hasData =
-			current.sets.some((s) => s.completed) ||
-			!!current.duration ||
-			current.cardioStartedAt !== undefined ||
-			current.timerClock !== undefined;
-		if (hasData) {
+		if (hasLoggedData(current)) {
 			const ok = await new ConfirmModal(
 				this.app,
 				`Remove "${current.name}" from this workout? What you logged for it will be lost.`
@@ -465,7 +503,7 @@ export class WorkoutView extends ItemView {
 		void this.persistState();
 	}
 
-	private addExercise(name: string, exerciseType: ExerciseType): void {
+	private ensureInLibrary(name: string, exerciseType: ExerciseType): void {
 		const existing = this.plugin.settings.exerciseLibrary.find((e) => e.name === name);
 		if (!existing) {
 			this.plugin.settings.exerciseLibrary.push({
@@ -477,7 +515,10 @@ export class WorkoutView extends ItemView {
 			existing.exerciseType = exerciseType;
 			void this.plugin.saveSettings();
 		}
+	}
 
+	private addExercise(name: string, exerciseType: ExerciseType): void {
+		this.ensureInLibrary(name, exerciseType);
 		this.workout.exercises.push(this.buildExercise(name, exerciseType));
 		this.renderWorkout();
 		void this.persistState();

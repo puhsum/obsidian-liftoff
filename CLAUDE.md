@@ -64,6 +64,7 @@ src/
     filename.ts            Workout filename generation
     history.ts             Look up last exercise data from recent workouts
     reorder.ts             Move helpers for reordering exercises
+    swap.ts                Change an exercise for another mid-workout, keeping logged data if the type matches
     timer-schedule.ts      Wall-clock timer math (interval position, run clock)
     merge.ts               Duplicate detection + surgical exercise rename in notes; yamlScalar
     stats.ts               Dashboard statistics (streaks, weekly buckets, est. 1RM)
